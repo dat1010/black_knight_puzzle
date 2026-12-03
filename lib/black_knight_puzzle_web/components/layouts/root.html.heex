@@ -11,21 +11,31 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
     </script>
   </head>
-  <body class="bg-white antialiased">
+  <body class="antialiased">
     <nav class="navbar" role="navigation" aria-label="main navigation">
       <div class="navbar-brand">
-        <a
-          role="button"
+        <div class="navbar-item">
+          <label for="theme-select" class="mr-2">Theme</label>
+          <div class="select is-small">
+            <select id="theme-select" name="theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+        </div>
+        <button
+          type="button"
           class="navbar-burger"
           aria-label="menu"
           aria-expanded="false"
+          aria-controls="navbarBasicExample"
           data-target="navbarBasicExample"
         >
           <span aria-hidden="true"></span>
           <span aria-hidden="true"></span>
           <span aria-hidden="true"></span>
           <span aria-hidden="true"></span>
-        </a>
+        </button>
       </div>
 
       <div id="navbarBasicExample" class="navbar-menu">
@@ -74,7 +84,7 @@
                     <.link
                       href={~p"/users/log_out"}
                       method="delete"
-                      class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+                      class="button is-light"
                     >
                       Log out
                     </.link>

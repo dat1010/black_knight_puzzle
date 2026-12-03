@@ -26,6 +26,43 @@ import topbar from "../vendor/topbar"
 import { createLiveToastHook } from 'live_toast'
 import ChessHook from './chess_hook'
 
+// A saved choice overrides the OS, but an OS default is not an explicit choice.
+const themeSelect = document.getElementById("theme-select")
+const validTheme = value => value === "light" || value === "dark"
+const applyTheme = theme => {
+  document.documentElement.setAttribute("data-theme", theme)
+  if (themeSelect) themeSelect.value = theme
+}
+
+let theme
+try {
+  const savedTheme = window.localStorage.getItem("theme")
+  if (validTheme(savedTheme)) theme = savedTheme
+} catch (_) {
+  // Storage can be unavailable in restricted browser contexts.
+}
+
+if (!theme) {
+  theme = "light"
+  try {
+    if (window.matchMedia("(prefers-color-scheme: dark)").matches) theme = "dark"
+  } catch (_) {
+    // Missing or restricted preference detection falls back to light.
+  }
+}
+
+applyTheme(theme)
+themeSelect?.addEventListener("change", () => {
+  const selectedTheme = themeSelect.value
+  if (!validTheme(selectedTheme)) return
+  applyTheme(selectedTheme)
+  try {
+    window.localStorage.setItem("theme", selectedTheme)
+  } catch (_) {
+    // Keep the selection usable even if persistence is unavailable.
+  }
+})
+
 // the duration for each toast to stay on screen in ms
 const duration = 1000
 
