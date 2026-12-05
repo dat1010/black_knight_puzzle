@@ -3,7 +3,7 @@ defmodule BlackKnightPuzzle.Games.UserGame do
   import Ecto.Changeset
 
   schema "user_games" do
-    field :current_state, :map
+    field :current_state, BlackKnightPuzzle.Games.BoardType
     field :won, :boolean, default: false
     belongs_to :user, BlackKnightPuzzle.Accounts.User
     belongs_to :game, BlackKnightPuzzle.Games.Game

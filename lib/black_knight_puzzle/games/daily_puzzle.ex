@@ -5,7 +5,7 @@ defmodule BlackKnightPuzzle.Games.DailyPuzzle do
   schema "daily_puzzles" do
     field :puzzle_date, :date
     field :seed, :string
-    field :start_state, :map
+    field :start_state, BlackKnightPuzzle.Games.BoardType
     field :goal_position, :string
     field :solution_moves, {:array, :string}, default: []
     field :solution_length, :integer

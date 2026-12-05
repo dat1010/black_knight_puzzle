@@ -4,7 +4,7 @@ defmodule BlackKnightPuzzle.Games.Game do
 
   schema "games" do
     field :name, :string
-    field :start_state, :map
+    field :start_state, BlackKnightPuzzle.Games.BoardType
     timestamps()
   end
 

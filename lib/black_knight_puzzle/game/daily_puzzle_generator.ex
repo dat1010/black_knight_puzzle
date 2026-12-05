@@ -4,6 +4,7 @@ defmodule BlackKnightPuzzle.Game.DailyPuzzleGenerator do
   """
 
   alias BlackKnightPuzzle.Game.BlackKnight
+  alias BlackKnightPuzzle.Game.Board
   alias BlackKnightPuzzle.Game.Solver
 
   @min_solution_length 10
@@ -128,10 +129,8 @@ defmodule BlackKnightPuzzle.Game.DailyPuzzleGenerator do
   end
 
   defp put_position(board, position, value) do
-    row = BlackKnight.get_row_integer(position)
-    col = BlackKnight.get_column_atom(position)
-
-    put_in(board, [row, col], value)
+    {:ok, position} = Board.position(position)
+    Board.put(board, position, value)
   end
 
   defp random_member(list, rand_state) do

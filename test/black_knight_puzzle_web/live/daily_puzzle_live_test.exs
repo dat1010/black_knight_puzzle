@@ -4,8 +4,40 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
   import Phoenix.LiveViewTest
   import BlackKnightPuzzle.GamesFixtures
 
-  setup do
-    %{daily_puzzle: daily_puzzle_fixture(Date.utc_today())}
+  alias BlackKnightPuzzle.Game.Board
+  alias BlackKnightPuzzle.Games
+  alias BlackKnightPuzzle.Games.DailyPuzzle
+  alias BlackKnightPuzzle.Games.DailyPuzzleScheduler
+  alias BlackKnightPuzzle.Repo
+
+  setup tags do
+    if tags[:pending_puzzle], do: :ok, else: %{daily_puzzle: daily_puzzle_fixture()}
+  end
+
+  @tag :pending_puzzle
+  test "an early visit loads the scheduled puzzle when it is ready", %{conn: conn} do
+    today = Date.utc_today()
+    {:ok, view, _html} = live(conn, ~p"/daily")
+
+    assert has_element?(view, "p[role=status]", "puzzle is being prepared.")
+    refute has_element?(view, "#chess-board")
+    refute Games.get_daily_puzzle(today)
+
+    scheduler =
+      start_supervised!({DailyPuzzleScheduler, name: nil, enabled: true, days_ahead: 0})
+
+    assert DailyPuzzleScheduler.run_now(scheduler) == [today]
+    puzzle = Games.get_daily_puzzle(today)
+
+    send(view.pid, :load_daily_puzzle)
+    assert has_element?(view, "#chess-board")
+    refute has_element?(view, "p[role=status]")
+
+    first_move = hd(puzzle.solution_moves)
+    assert render_hook(view, "move_piece", move_piece_params(first_move)) =~ "Count: 1"
+
+    send(view.pid, :load_daily_puzzle)
+    assert render(view) =~ "Count: 1"
   end
 
   test "logged out users can load the daily puzzle", %{conn: conn} do
@@ -68,6 +100,32 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
     {:ok, _view, html} = live(conn, ~p"/daily")
 
     assert html =~ "Move:"
+  end
+
+  test "the shared pipeline honors a daily goal other than c3", %{
+    conn: conn,
+    daily_puzzle: puzzle
+  } do
+    board =
+      Board.new()
+      |> Board.put({1, 1}, "K")
+      |> Board.put({2, 4}, "P")
+      |> Board.put({1, 2}, 0)
+      |> Board.put({3, 6}, "B")
+
+    puzzle
+    |> DailyPuzzle.changeset(%{
+      start_state: board,
+      goal_position: "g1",
+      solution_moves: ["Pe2g1"],
+      solution_length: 1
+    })
+    |> Repo.update!()
+
+    {:ok, view, _html} = live(conn, ~p"/daily")
+    assert render_hook(view, "move_piece", move_piece_params("Pe2g1")) =~ "Daily puzzle solved!"
+    assert has_element?(view, "td[data-row='1'][data-col='G'][data-val='P']")
+    assert render_hook(view, "move_piece", move_piece_params("Pg1e2")) =~ "Count: 1"
   end
 
   defp move_piece_params(<<piece, from_col, from_row, to_col, to_row>>) do
