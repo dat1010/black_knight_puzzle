@@ -10,6 +10,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnight do
   alias BlackKnightPuzzle.Game.Board
 
   @pieces ["P", "K", "B", "R"]
+  @width Board.width()
 
   def set_board, do: Board.new()
   def columns, do: Board.columns()
@@ -31,15 +32,21 @@ defmodule BlackKnightPuzzle.Game.BlackKnight do
   def build_move(_from_row, _from_col, _piece, _to_row, _to_col), do: :error
 
   @doc "Parses a known piece and two board squares, without creating atoms from input."
-  def parse_move(<<piece::binary-size(1), from::binary-size(2), to::binary-size(2)>>)
-      when piece in @pieces do
-    with {:ok, from} <- Board.position(from),
-         {:ok, to} <- Board.position(to) do
+  def parse_move(move) do
+    with {:ok, piece, from, to} <- parse_positions(move) do
       {:ok, piece, Board.square(from), Board.square(to)}
     end
   end
 
-  def parse_move(_move), do: :error
+  defp parse_positions(<<piece::binary-size(1), from::binary-size(2), to::binary-size(2)>>)
+       when piece in @pieces do
+    with {:ok, from} <- Board.position(from),
+         {:ok, to} <- Board.position(to) do
+      {:ok, piece, from, to}
+    end
+  end
+
+  defp parse_positions(_move), do: :error
 
   def process_move(board, move, winning_spot \\ "c3") do
     case update_position(board, move) do
@@ -57,14 +64,8 @@ defmodule BlackKnightPuzzle.Game.BlackKnight do
   end
 
   def update_position(board, move) do
-    if is_move_legal?(board, move) do
-      {:ok, piece, from, to} = parse_move(move)
-      {:ok, from} = Board.position(from)
-      {:ok, to} = Board.position(to)
-
+    with {:ok, piece, from, to} <- validate_move(board, move) do
       board |> Board.put(from, 0) |> Board.put(to, piece)
-    else
-      :error
     end
   end
 
@@ -102,34 +103,43 @@ defmodule BlackKnightPuzzle.Game.BlackKnight do
   end
 
   def is_move_legal?(board, move) do
-    with {:ok, piece, from_square, to_square} <- parse_move(move),
-         {:ok, from} <- Board.position(from_square),
-         {:ok, to} <- Board.position(to_square),
-         ^piece <- Board.get(board, from),
-         0 <- Board.get(board, to) do
-      legal_path?(board, piece, from, to)
+    match?({:ok, _, _, _}, validate_move(board, move))
+  end
+
+  defp validate_move(%Board{cells: cells}, move) do
+    with {:ok, piece, from, to} <- parse_positions(move),
+         from_index = Board.index(from),
+         to_index = Board.index(to),
+         ^piece <- elem(cells, from_index),
+         0 <- elem(cells, to_index),
+         true <- legal_path?(cells, piece, from_index, to_index) do
+      {:ok, piece, from, to}
     else
-      _ -> false
+      _ -> :error
     end
   end
 
-  defp legal_path?(board, piece, {from_row, from_col} = from, {to_row, to_col}) do
-    dr = to_row - from_row
-    dc = to_col - from_col
+  @doc "Checks the path between occupied and empty squares using zero-based board indexes."
+  def legal_path?(cells, piece, from, to) do
+    dr = div(to, @width) - div(from, @width)
+    dc = rem(to, @width) - rem(from, @width)
 
     case piece do
       knight when knight in ["P", "K"] -> {abs(dr), abs(dc)} in [{1, 2}, {2, 1}]
-      "B" -> abs(dr) == abs(dc) and path_clear?(board, from, dr, dc)
-      "R" -> (dr == 0 or dc == 0) and path_clear?(board, from, dr, dc)
+      "B" -> abs(dr) == abs(dc) and path_clear?(cells, from, to, dr, dc)
+      "R" -> (dr == 0 or dc == 0) and path_clear?(cells, from, to, dr, dc)
     end
   end
 
-  defp path_clear?(board, {row, col}, dr, dc) do
-    steps = max(abs(dr), abs(dc))
+  defp path_clear?(cells, from, to, dr, dc) do
+    step = sign(dr) * @width + sign(dc)
+    clear_between?(cells, from + step, to, step)
+  end
 
-    Enum.all?(1..(steps - 1)//1, fn step ->
-      Board.get(board, {row + step * sign(dr), col + step * sign(dc)}) == 0
-    end)
+  defp clear_between?(_cells, to, to, _step), do: true
+
+  defp clear_between?(cells, position, to, step) do
+    elem(cells, position) == 0 and clear_between?(cells, position + step, to, step)
   end
 
   defp sign(0), do: 0

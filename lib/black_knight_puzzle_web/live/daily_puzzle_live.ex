@@ -7,28 +7,30 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLive do
   alias BlackKnightPuzzle.Games
   alias BlackKnightPuzzleWeb.BoardLive
 
+  @puzzle_poll_interval :timer.seconds(1)
+
   @impl true
   def mount(_params, session, socket) do
-    daily_puzzle = Games.get_daily_puzzle_for_play()
-    current_user = get_current_user(session)
-    saved_score = get_saved_score(current_user, daily_puzzle)
+    socket =
+      assign(socket,
+        puzzle_date: Date.utc_today(),
+        daily_puzzle: nil,
+        current_user: get_current_user(session)
+      )
 
-    {:ok,
-     assign(socket,
-       daily_puzzle: daily_puzzle,
-       game_map: daily_puzzle.start_state,
-       goal_position: daily_puzzle.goal_position,
-       move: nil,
-       move_count: 0,
-       current_user: current_user,
-       saved_score: saved_score,
-       won: false,
-       score_saved?: false,
-       error: nil
-     )}
+    {:ok, load_daily_puzzle(socket)}
   end
 
   @impl true
+  def handle_info(:load_daily_puzzle, socket) do
+    {:noreply, load_daily_puzzle(socket)}
+  end
+
+  @impl true
+  def handle_event("move_piece", _params, %{assigns: %{daily_puzzle: nil}} = socket) do
+    {:noreply, socket}
+  end
+
   def handle_event("move_piece", params, socket) do
     case BoardLive.move(socket, params) do
       {:ok, %{assigns: %{won: true}} = socket} ->
@@ -49,6 +51,32 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLive do
         result
     end
   end
+
+  defp load_daily_puzzle(%{assigns: %{daily_puzzle: nil, puzzle_date: date}} = socket) do
+    case Games.get_daily_puzzle(date) do
+      nil ->
+        if connected?(socket) do
+          Process.send_after(self(), :load_daily_puzzle, @puzzle_poll_interval)
+        end
+
+        socket
+
+      daily_puzzle ->
+        assign(socket,
+          daily_puzzle: daily_puzzle,
+          game_map: daily_puzzle.start_state,
+          goal_position: daily_puzzle.goal_position,
+          move: nil,
+          move_count: 0,
+          saved_score: get_saved_score(socket.assigns.current_user, daily_puzzle),
+          won: false,
+          score_saved?: false,
+          error: nil
+        )
+    end
+  end
+
+  defp load_daily_puzzle(socket), do: socket
 
   defp save_score(%{assigns: %{current_user: nil}}, _move_count), do: {{:ok, nil}, nil}
 

@@ -7,6 +7,7 @@ defmodule BlackKnightPuzzle.Game.Board do
   """
 
   @columns [:H, :G, :F, :E, :D, :C]
+  @width length(@columns)
   @values [0, "x", "P", "K", "B", "R"]
   @initial_cells {"P", "B", "B", "B", "B", "R", "K", "K", "K", "K", "R", "R", "x", "x", "x", "x",
                   "R", 0}
@@ -17,20 +18,23 @@ defmodule BlackKnightPuzzle.Game.Board do
   def new, do: %__MODULE__{cells: @initial_cells}
   def rows, do: [1, 2, 3]
   def columns, do: @columns
-  def positions, do: for(row <- rows(), col <- 1..6, do: {row, col})
+  def width, do: @width
+  def positions, do: for(row <- rows(), col <- 1..@width, do: {row, col})
+
+  def index({row, col}) when row in 1..3 and col in 1..@width do
+    (row - 1) * @width + col - 1
+  end
 
   def playable_positions do
     Enum.reject(positions(), &(get(new(), &1) == "x"))
   end
 
-  def get(%__MODULE__{cells: cells}, {row, col})
-      when row in 1..3 and col in 1..6 do
-    elem(cells, (row - 1) * 6 + col - 1)
+  def get(%__MODULE__{cells: cells}, position) do
+    elem(cells, index(position))
   end
 
-  def put(%__MODULE__{cells: cells} = board, {row, col}, value)
-      when row in 1..3 and col in 1..6 and value in @values do
-    %{board | cells: put_elem(cells, (row - 1) * 6 + col - 1, value)}
+  def put(%__MODULE__{cells: cells} = board, position, value) when value in @values do
+    %{board | cells: put_elem(cells, index(position), value)}
   end
 
   def position(<<col, row>>) when col in ?C..?H and row in ?1..?3,

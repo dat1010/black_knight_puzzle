@@ -16,16 +16,9 @@ defmodule BlackKnightPuzzle.Game.Solver do
   # How many positions to expand between deadline checks.
   @deadline_check_interval 1_024
 
-  @columns BlackKnight.columns()
-  @rows BlackKnight.rows()
-  @width length(@columns)
-  @cells length(@rows) * @width
   @pieces ["P", "K", "B", "R"]
-
-  @squares (for row <- @rows, col <- @columns do
-              BlackKnight.position_string(row, col)
-            end)
-           |> List.to_tuple()
+  @squares Board.positions() |> Enum.map(&Board.square/1) |> List.to_tuple()
+  @cells tuple_size(@squares)
 
   @doc """
   Solves `game_state` for the black knight reaching `goal_position`.
@@ -42,7 +35,8 @@ defmodule BlackKnightPuzzle.Game.Solver do
   """
   def solve(%Board{} = game_state, goal_position, opts \\ []) do
     board = game_state.cells
-    goal = square_index(goal_position)
+    {:ok, goal_position} = Board.position(goal_position)
+    goal = Board.index(goal_position)
 
     limits = %{
       max_depth: Keyword.get(opts, :max_depth, @default_max_depth),
@@ -126,45 +120,9 @@ defmodule BlackKnightPuzzle.Game.Solver do
         piece = elem(board, from),
         piece in @pieces,
         to <- holes,
-        legal?(board, piece, from, to) do
+        BlackKnight.legal_path?(board, piece, from, to) do
       move = piece <> elem(@squares, from) <> elem(@squares, to)
       {move, board |> put_elem(to, piece) |> put_elem(from, 0)}
     end
-  end
-
-  defp legal?(_board, piece, from, to) when piece in ["P", "K"] do
-    {dr, dc} = delta(from, to)
-    {abs(dr), abs(dc)} in [{1, 2}, {2, 1}]
-  end
-
-  defp legal?(board, "B", from, to) do
-    {dr, dc} = delta(from, to)
-    abs(dr) == abs(dc) and path_clear?(board, from, dr, dc)
-  end
-
-  defp legal?(board, "R", from, to) do
-    {dr, dc} = delta(from, to)
-    (dr == 0 or dc == 0) and path_clear?(board, from, dr, dc)
-  end
-
-  defp delta(from, to) do
-    {div(to, @width) - div(from, @width), rem(to, @width) - rem(from, @width)}
-  end
-
-  # True if every square strictly between `from` and the target is empty.
-  defp path_clear?(board, from, dr, dc) do
-    steps = max(abs(dr), abs(dc))
-    step = sign(dr) * @width + sign(dc)
-
-    Enum.all?(1..(steps - 1)//1, fn i -> elem(board, from + i * step) == 0 end)
-  end
-
-  defp sign(0), do: 0
-  defp sign(n) when n > 0, do: 1
-  defp sign(_n), do: -1
-
-  defp square_index(position) do
-    position = String.downcase(position)
-    Enum.find_index(Tuple.to_list(@squares), &(&1 == position))
   end
 end

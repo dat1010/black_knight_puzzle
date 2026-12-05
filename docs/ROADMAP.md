@@ -142,14 +142,15 @@ board, users can only open their own games, and the suite is green and fast.
 ## Phase 1: Solid core (about 1 week)
 - [x] Generate daily puzzles ahead of time with `DailyPuzzleScheduler` at startup and hourly
       for today and the next two UTC dates (merged in PR #47). If today's puzzle is missing,
-      `Games.get_daily_puzzle_for_play/1` inserts a precomputed fallback without running BFS.
+      the page shows a loading status and checks again until the scheduler publishes it.
+      The generator uses the precomputed fallback if its search finds no candidate.
 - [x] One `Board` module with `{row, col}` positions and compact tuple storage. `BoardType`
       loads/dumps the existing nested JSON at the Ecto boundary; no database migration is needed.
 - [x] One shared board function component (`BoardComponents.chess_board/1`) and a single move
       pipeline (`BoardLive.move/2`) for classic, daily, and saved games. The parent LiveViews
       retain score/game persistence; the renderer needs no independent LiveComponent state.
 - [x] Faster solver with compact state keys (merged in PR #47, approximately 40× faster).
-      The shared board now supplies its tuple directly, eliminating conversion during lookup.
+      The solver uses the board's cell tuple and shares movement rules with gameplay.
 - [x] Randomized invariant tests: 100 seeded sequences of 100 legal moves preserve all pieces,
       empty cells, and blocked squares. Solutions from 20 generated dates replay legally and
       reach their goal; solver/rules parity remains checked on 200 random boards.
@@ -158,8 +159,8 @@ board, users can only open their own games, and the suite is green and fast.
 ### Current handoff
 
 - Integration tests cover board ordering and image URLs, malformed/forged moves, complete wins,
-  post-win move rejection in all three modes, saved-game reloads, and custom daily goals.
-- The latest `mix test` run passed with 209 tests and 0 failures in 1.1 seconds.
+  post-win move rejection in all three modes, saved-game reloads, custom daily goals, and opening
+  the daily page before the scheduler has published its puzzle.
 - Next: finish the Phase 1 asset/style cleanup, then add the Phase 2 par score and saved daily
   progress. Branch-protection verification remains a separate outstanding Phase 0 item.
 

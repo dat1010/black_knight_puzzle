@@ -74,7 +74,7 @@ defmodule BlackKnightPuzzle.Game.DailyPuzzleGenerator do
 
     case candidate do
       nil ->
-        fallback(date, seed)
+        candidate_attrs(date, seed, BlackKnight.set_board(), "c3", @default_solution)
 
       candidate ->
         candidate
@@ -82,17 +82,6 @@ defmodule BlackKnightPuzzle.Game.DailyPuzzleGenerator do
   end
 
   def default_solution, do: @default_solution
-
-  @doc "Returns the precomputed classic puzzle without running the solver."
-  def fallback(date, seed \\ nil) do
-    candidate_attrs(
-      date,
-      seed || seed_for_date(date),
-      BlackKnight.set_board(),
-      "c3",
-      @default_solution
-    )
-  end
 
   def seed_for_date(%Date{} = date) do
     days = Date.to_gregorian_days(date)

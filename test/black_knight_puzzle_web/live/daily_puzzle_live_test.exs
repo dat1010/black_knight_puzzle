@@ -5,11 +5,39 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
   import BlackKnightPuzzle.GamesFixtures
 
   alias BlackKnightPuzzle.Game.Board
+  alias BlackKnightPuzzle.Games
   alias BlackKnightPuzzle.Games.DailyPuzzle
+  alias BlackKnightPuzzle.Games.DailyPuzzleScheduler
   alias BlackKnightPuzzle.Repo
 
-  setup do
-    %{daily_puzzle: daily_puzzle_fixture(Date.utc_today())}
+  setup tags do
+    if tags[:pending_puzzle], do: :ok, else: %{daily_puzzle: daily_puzzle_fixture()}
+  end
+
+  @tag :pending_puzzle
+  test "an early visit loads the scheduled puzzle when it is ready", %{conn: conn} do
+    today = Date.utc_today()
+    {:ok, view, _html} = live(conn, ~p"/daily")
+
+    assert has_element?(view, "p[role=status]", "puzzle is being prepared.")
+    refute has_element?(view, "#chess-board")
+    refute Games.get_daily_puzzle(today)
+
+    scheduler =
+      start_supervised!({DailyPuzzleScheduler, name: nil, enabled: true, days_ahead: 0})
+
+    assert DailyPuzzleScheduler.run_now(scheduler) == [today]
+    puzzle = Games.get_daily_puzzle(today)
+
+    send(view.pid, :load_daily_puzzle)
+    assert has_element?(view, "#chess-board")
+    refute has_element?(view, "p[role=status]")
+
+    first_move = hd(puzzle.solution_moves)
+    assert render_hook(view, "move_piece", move_piece_params(first_move)) =~ "Count: 1"
+
+    send(view.pid, :load_daily_puzzle)
+    assert render(view) =~ "Count: 1"
   end
 
   test "logged out users can load the daily puzzle", %{conn: conn} do

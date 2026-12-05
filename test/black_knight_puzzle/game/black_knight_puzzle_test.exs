@@ -291,8 +291,12 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   end
 
   test "daily puzzle generator fallback solution is the solver's shortest solution" do
-    assert {:ok, moves} = Solver.solve(BlackKnight.set_board(), "c3", max_depth: 100)
-    assert moves == DailyPuzzleGenerator.default_solution()
+    puzzle = DailyPuzzleGenerator.generate(~D[2026-10-25], time_budget_ms: 0)
+
+    assert puzzle.start_state == Board.new()
+    assert puzzle.goal_position == "c3"
+    assert {:ok, moves} = Solver.solve(puzzle.start_state, puzzle.goal_position, max_depth: 100)
+    assert moves == puzzle.solution_moves
   end
 
   test "daily puzzle generator creates a stable solvable puzzle for a date" do

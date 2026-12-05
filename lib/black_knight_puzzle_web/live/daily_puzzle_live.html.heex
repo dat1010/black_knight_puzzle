@@ -1,5 +1,9 @@
 <div class="is-flex is-justify-content-center is-align-items-center">
-  <div>
+  <p :if={is_nil(@daily_puzzle)} class="notification is-light" role="status">
+    Today's puzzle is being prepared. The board will appear when it's ready.
+  </p>
+
+  <div :if={@daily_puzzle}>
     <div class="container">
       <div class="columns">
         <div class="column">
