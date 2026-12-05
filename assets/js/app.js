@@ -26,6 +26,28 @@ import topbar from "../vendor/topbar"
 import { createLiveToastHook } from 'live_toast'
 import ChessHook from './chess_hook'
 
+const themeSelect = document.getElementById("theme-select")
+if (themeSelect) {
+  const root = document.documentElement
+  themeSelect.value = root.getAttribute("data-theme") ?? "system"
+
+  themeSelect.addEventListener("change", () => {
+    const theme = themeSelect.value
+    const followsSystem = theme === "system"
+    if (!followsSystem && theme !== "light" && theme !== "dark") return
+
+    if (followsSystem) root.removeAttribute("data-theme")
+    else root.setAttribute("data-theme", theme)
+
+    try {
+      if (followsSystem) window.localStorage.removeItem("theme")
+      else window.localStorage.setItem("theme", theme)
+    } catch (_) {
+      // The selection still applies for the current page.
+    }
+  })
+}
+
 // the duration for each toast to stay on screen in ms
 const duration = 1000
 
