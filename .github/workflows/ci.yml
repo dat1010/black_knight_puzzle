@@ -32,6 +32,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Test theme JavaScript
+        run: node --experimental-vm-modules --test assets/js/theme.test.cjs
+
       # Keep in sync with ELIXIR_VERSION and OTP_VERSION in the Dockerfile.
       - uses: erlef/setup-beam@v1
         with:

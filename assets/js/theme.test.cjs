@@ -5,6 +5,9 @@ const { join } = require('node:path')
 const vm = require('node:vm')
 
 const source = readFileSync(join(__dirname, 'app.js'), 'utf8')
+const layout = readFileSync(join(__dirname, '../../lib/black_knight_puzzle_web/components/layouts/root.html.heex'), 'utf8')
+const bootstrap = layout.match(/<script>([\s\S]*?)<\/script>/)
+assert.ok(bootstrap, 'The root layout must initialize the theme inline')
 
 function element() {
   const attributes = new Map()
@@ -14,7 +17,8 @@ function element() {
     value: '',
     dataset: {},
     setAttribute: (key, value) => attributes.set(key, value),
-    getAttribute: key => attributes.get(key),
+    getAttribute: key => attributes.get(key) ?? null,
+    removeAttribute: key => attributes.delete(key),
     addEventListener: (name, callback) => listeners.set(name, callback),
     dispatch: name => listeners.get(name)?.(),
     classList: {
@@ -28,7 +32,7 @@ function element() {
   }
 }
 
-async function start({ saved = null, dark = false, detection = 'available', storage = 'available' } = {}) {
+async function start({ saved = null, storage = 'available' } = {}) {
   const root = element()
   const select = element()
   const burger = element()
@@ -52,15 +56,12 @@ async function start({ saved = null, dark = false, detection = 'available', stor
           if (storage === 'write-error') throw new Error('Write denied')
           writes.push([key, value])
           values.set(key, value)
+        },
+        removeItem(key) {
+          if (storage === 'write-error') throw new Error('Write denied')
+          values.delete(key)
         }
       }
-    }
-  }
-  if (detection !== 'missing') {
-    window.matchMedia = query => {
-      if (detection === 'throws') throw new Error('Detection denied')
-      assert.equal(query, '(prefers-color-scheme: dark)')
-      return { matches: dark }
     }
   }
   const document = {
@@ -104,6 +105,8 @@ async function start({ saved = null, dark = false, detection = 'available', stor
     './chess_hook': { default: {} }
   }
   const context = vm.createContext({ window, document })
+  vm.runInContext(bootstrap[1], context)
+  const initialTheme = root.getAttribute('data-theme')
   const app = new vm.SourceTextModule(source, { context })
   await app.link(specifier => {
     assert.ok(Object.hasOwn(imports, specifier), `Unexpected import: ${specifier}`)
@@ -115,53 +118,62 @@ async function start({ saved = null, dark = false, detection = 'available', stor
   await app.evaluate()
   assert.equal(themeAtConnect, root.getAttribute('data-theme'))
   assert.ok(window.liveSocket)
-  return { root, select, burger, menu, values, writes, windowListeners, topbarCalls }
+  return { initialTheme, root, select, burger, menu, values, writes, windowListeners, topbarCalls }
 }
 
+test('the inline theme script precedes the stylesheet and app bundle', () => {
+  assert.ok(bootstrap.index < layout.indexOf('rel="stylesheet"'))
+  assert.ok(bootstrap.index < layout.indexOf('/assets/app.js'))
+})
+
 for (const theme of ['light', 'dark']) {
-  test(`${theme} selection persists and overrides the opposite OS preference`, async () => {
-    const page = await start({ dark: theme === 'light' })
+  test(`${theme} can be set from System and is restored before the app loads`, async () => {
+    const page = await start()
+    assert.equal(page.select.value, 'system')
     page.select.value = theme
     page.select.dispatch('change')
     assert.equal(page.root.getAttribute('data-theme'), theme)
     assert.equal(page.select.value, theme)
     assert.deepEqual(page.writes, [['theme', theme]])
-    const restored = await start({ saved: page.values.get('theme'), dark: theme === 'light' })
+    const restored = await start({ saved: page.values.get('theme') })
+    assert.equal(restored.initialTheme, theme)
     assert.equal(restored.root.getAttribute('data-theme'), theme)
     assert.equal(restored.select.value, theme)
     assert.deepEqual(restored.writes, [])
   })
 }
 
-test('absent and invalid preferences follow the OS without saving a default', async () => {
+test('absent and invalid preferences leave theme selection to the system', async () => {
   for (const saved of [null, '', 'invalid', 'DARK']) {
-    for (const dark of [false, true]) {
-      const page = await start({ saved, dark })
-      assert.equal(page.root.getAttribute('data-theme'), dark ? 'dark' : 'light')
-      assert.equal(page.select.value, dark ? 'dark' : 'light')
-      assert.deepEqual(page.writes, [])
-    }
-  }
-})
-
-test('unavailable preference detection falls back to light', async () => {
-  for (const detection of ['missing', 'throws']) {
-    const page = await start({ detection })
-    assert.equal(page.root.getAttribute('data-theme'), 'light')
-    assert.equal(page.select.value, 'light')
+    const page = await start({ saved })
+    assert.equal(page.initialTheme, null)
+    assert.equal(page.root.getAttribute('data-theme'), null)
+    assert.equal(page.select.value, 'system')
     assert.deepEqual(page.writes, [])
   }
 })
 
+test('selecting System clears the saved override for the next page', async () => {
+  const page = await start({ saved: 'dark' })
+  page.select.value = 'system'
+  page.select.dispatch('change')
+  assert.equal(page.root.getAttribute('data-theme'), null)
+  assert.equal(page.values.has('theme'), false)
+
+  const restored = await start({ saved: page.values.get('theme') ?? null })
+  assert.equal(restored.initialTheme, null)
+  assert.equal(restored.select.value, 'system')
+})
+
 test('storage failures do not prevent startup or subsequent selections', async () => {
   for (const storage of ['unavailable', 'read-error', 'write-error']) {
-    const page = await start({ storage, dark: true })
-    assert.equal(page.root.getAttribute('data-theme'), 'dark')
-    assert.equal(page.select.value, 'dark')
-    for (const theme of ['light', 'dark']) {
+    const page = await start({ storage })
+    assert.equal(page.initialTheme, null)
+    assert.equal(page.select.value, 'system')
+    for (const theme of ['light', 'dark', 'system']) {
       page.select.value = theme
       page.select.dispatch('change')
-      assert.equal(page.root.getAttribute('data-theme'), theme)
+      assert.equal(page.root.getAttribute('data-theme'), theme === 'system' ? null : theme)
       assert.equal(page.select.value, theme)
     }
   }

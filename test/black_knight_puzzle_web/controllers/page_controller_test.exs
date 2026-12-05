@@ -45,7 +45,7 @@ defmodule BlackKnightPuzzleWeb.PageControllerTest do
     assert brand =~ ~r/<label\b[^>]*for="theme-select"[^>]*>Theme<\/label>/
 
     assert brand =~
-             ~r/<select id="theme-select" name="theme">\s*<option value="light">Light<\/option>\s*<option value="dark">Dark<\/option>\s*<\/select>/
+             ~r/<select id="theme-select" name="theme">\s*<option value="system">System<\/option>\s*<option value="light">Light<\/option>\s*<option value="dark">Dark<\/option>\s*<\/select>/
 
     assert brand =~ ~r/<button\s+type="button"/
     assert brand =~ ~s(class="navbar-burger")

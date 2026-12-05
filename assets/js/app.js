@@ -26,42 +26,27 @@ import topbar from "../vendor/topbar"
 import { createLiveToastHook } from 'live_toast'
 import ChessHook from './chess_hook'
 
-// A saved choice overrides the OS, but an OS default is not an explicit choice.
 const themeSelect = document.getElementById("theme-select")
-const validTheme = value => value === "light" || value === "dark"
-const applyTheme = theme => {
-  document.documentElement.setAttribute("data-theme", theme)
-  if (themeSelect) themeSelect.value = theme
-}
+if (themeSelect) {
+  const root = document.documentElement
+  themeSelect.value = root.getAttribute("data-theme") ?? "system"
 
-let theme
-try {
-  const savedTheme = window.localStorage.getItem("theme")
-  if (validTheme(savedTheme)) theme = savedTheme
-} catch (_) {
-  // Storage can be unavailable in restricted browser contexts.
-}
+  themeSelect.addEventListener("change", () => {
+    const theme = themeSelect.value
+    const followsSystem = theme === "system"
+    if (!followsSystem && theme !== "light" && theme !== "dark") return
 
-if (!theme) {
-  theme = "light"
-  try {
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) theme = "dark"
-  } catch (_) {
-    // Missing or restricted preference detection falls back to light.
-  }
-}
+    if (followsSystem) root.removeAttribute("data-theme")
+    else root.setAttribute("data-theme", theme)
 
-applyTheme(theme)
-themeSelect?.addEventListener("change", () => {
-  const selectedTheme = themeSelect.value
-  if (!validTheme(selectedTheme)) return
-  applyTheme(selectedTheme)
-  try {
-    window.localStorage.setItem("theme", selectedTheme)
-  } catch (_) {
-    // Keep the selection usable even if persistence is unavailable.
-  }
-})
+    try {
+      if (followsSystem) window.localStorage.removeItem("theme")
+      else window.localStorage.setItem("theme", theme)
+    } catch (_) {
+      // The selection still applies for the current page.
+    }
+  })
+}
 
 // the duration for each toast to stay on screen in ms
 const duration = 1000
