@@ -1,5 +1,6 @@
 defmodule BlackKnightPuzzle.Game.BlackKnightTest do
-  use BlackKnightPuzzle.DataCase
+  use ExUnit.Case, async: true
+  alias BlackKnightPuzzle.Game.Board
   alias BlackKnightPuzzle.Game.BlackKnight
   alias BlackKnightPuzzle.Game.DailyPuzzleGenerator
   alias BlackKnightPuzzle.Game.Solver
@@ -7,8 +8,8 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   test "set_board/0 returns new board state" do
     board_start_state = BlackKnight.set_board()
 
-    player_value = board_start_state[1][:H]
-    end_value = board_start_state[3][:C]
+    player_value = Board.get(board_start_state, {1, 1})
+    end_value = Board.get(board_start_state, {3, 6})
 
     assert player_value == "P"
     assert end_value == 0
@@ -56,7 +57,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
 
   test "is_game_finished/2 returns true" do
     board_state = BlackKnight.set_board()
-    updated_state = put_in(board_state[3][:C], "P")
+    updated_state = Board.put(board_state, {3, 6}, "P")
 
     result = BlackKnight.is_game_finished?(updated_state)
 
@@ -85,7 +86,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   end
 
   test "is_move_legal/2 rook returns false for diagonal" do
-    board_state = put_in(BlackKnight.set_board(), [2, :E], 0)
+    board_state = Board.put(BlackKnight.set_board(), {2, 4}, 0)
 
     refute BlackKnight.is_move_legal?(board_state, "Rd3e2")
   end
@@ -93,14 +94,14 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   test "is_move_legal/2 rook cannot pass through a piece" do
     board_state =
       BlackKnight.set_board()
-      |> put_in([3, :C], "R")
-      |> put_in([1, :C], 0)
+      |> Board.put({3, 6}, "R")
+      |> Board.put({1, 6}, 0)
 
     refute BlackKnight.is_move_legal?(board_state, "Rc3c1")
   end
 
   test "is_move_legal/2 bishop returns true" do
-    board_state = put_in(BlackKnight.set_board(), [2, :H], 0)
+    board_state = Board.put(BlackKnight.set_board(), {2, 1}, 0)
 
     assert BlackKnight.is_move_legal?(board_state, "Bg1h2")
   end
@@ -108,32 +109,32 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   test "is_move_legal/2 bishop returns true for edge to edge" do
     board_state =
       BlackKnight.set_board()
-      |> put_in([2, :E], 0)
-      |> put_in([3, :D], 0)
+      |> Board.put({2, 4}, 0)
+      |> Board.put({3, 5}, 0)
 
     assert BlackKnight.is_move_legal?(board_state, "Bf1d3")
   end
 
   test "is_move_legal/2 bishop cannot pass through a piece" do
-    board_state = put_in(BlackKnight.set_board(), [3, :D], 0)
+    board_state = Board.put(BlackKnight.set_board(), {3, 5}, 0)
 
     refute BlackKnight.is_move_legal?(board_state, "Bf1d3")
   end
 
   test "is_move_legal/2 bishop returns false for horizontal move" do
-    board_state = put_in(BlackKnight.set_board(), [1, :E], 0)
+    board_state = Board.put(BlackKnight.set_board(), {1, 4}, 0)
 
     refute BlackKnight.is_move_legal?(board_state, "Bf1e1")
   end
 
   test "is_move_legal/2 knight returns false for non-L move" do
-    board_state = put_in(BlackKnight.set_board(), [2, :E], 0)
+    board_state = Board.put(BlackKnight.set_board(), {2, 4}, 0)
 
     refute BlackKnight.is_move_legal?(board_state, "Kh2e2")
   end
 
   test "is_move_legal/2 knight returns true for move" do
-    board_state = put_in(BlackKnight.set_board(), [1, :F], 0)
+    board_state = Board.put(BlackKnight.set_board(), {1, 3}, 0)
 
     assert BlackKnight.is_move_legal?(board_state, "Kh2f1")
   end
@@ -143,7 +144,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   end
 
   test "is_move_legal/2 knight can jump over pieces" do
-    board_state = put_in(BlackKnight.set_board(), [1, :G], 0)
+    board_state = Board.put(BlackKnight.set_board(), {1, 2}, 0)
 
     assert BlackKnight.is_move_legal?(board_state, "Ke2g1")
   end
@@ -155,7 +156,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   describe "forged and malformed moves" do
     test "a piece cannot move as a different piece type" do
       # d3 holds a rook; sending it as a knight or the player must not work.
-      board_state = put_in(BlackKnight.set_board(), [1, :C], 0)
+      board_state = Board.put(BlackKnight.set_board(), {1, 6}, 0)
 
       refute BlackKnight.is_move_legal?(board_state, "Kd3c1")
       refute BlackKnight.is_move_legal?(board_state, "Pd3c1")
@@ -165,7 +166,7 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
     end
 
     test "the blocked squares cannot be moved" do
-      board_state = put_in(BlackKnight.set_board(), [2, :F], 0)
+      board_state = Board.put(BlackKnight.set_board(), {2, 3}, 0)
 
       assert {:error, "Illegal move", ^board_state} =
                BlackKnight.process_move(board_state, "Kh3f2")
@@ -211,8 +212,8 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   test "process_move/3 can finish at a custom goal" do
     board_state =
       BlackKnight.set_board()
-      |> put_in([1, :H], "K")
-      |> put_in([2, :E], "P")
+      |> Board.put({1, 1}, "K")
+      |> Board.put({2, 4}, "P")
 
     assert {:ok, "Game finished", updated_state} =
              BlackKnight.process_move(board_state, "Pe2c3", "c3")
@@ -223,8 +224,8 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
   test "solver returns a shortest one-move solution" do
     board_state =
       BlackKnight.set_board()
-      |> put_in([1, :H], "K")
-      |> put_in([2, :E], "P")
+      |> Board.put({1, 1}, "K")
+      |> Board.put({2, 4}, "P")
 
     assert {:ok, ["Pe2c3"]} = Solver.solve(board_state, "c3", max_depth: 5)
   end
@@ -256,11 +257,8 @@ defmodule BlackKnightPuzzle.Game.BlackKnightTest do
 
       board =
         Enum.reduce(values, BlackKnight.set_board(), fn {square, value}, board ->
-          put_in(
-            board,
-            [BlackKnight.get_row_integer(square), BlackKnight.get_column_atom(square)],
-            value
-          )
+          {:ok, position} = Board.position(square)
+          Board.put(board, position, value)
         end)
 
       expected =

@@ -85,6 +85,14 @@ defmodule BlackKnightPuzzle.Games do
     Repo.get_by(DailyPuzzle, puzzle_date: date)
   end
 
+  @doc """
+  Loads today's puzzle for a player. If background generation has not created
+  it yet, inserts the precomputed fallback so no page request runs the solver.
+  """
+  def get_daily_puzzle_for_play(date \\ Date.utc_today()) do
+    get_daily_puzzle(date) || insert_daily_puzzle(DailyPuzzleGenerator.fallback(date))
+  end
+
   def get_or_create_daily_puzzle(date \\ Date.utc_today()) do
     case get_daily_puzzle(date) do
       nil -> create_daily_puzzle_for_date(date)
@@ -106,7 +114,10 @@ defmodule BlackKnightPuzzle.Games do
 
   def create_daily_puzzle_for_date(date) do
     attrs = DailyPuzzleGenerator.generate(date, daily_puzzle_generator_opts())
+    insert_daily_puzzle(attrs)
+  end
 
+  defp insert_daily_puzzle(attrs) do
     %DailyPuzzle{}
     |> DailyPuzzle.changeset(attrs)
     |> Repo.insert()
@@ -116,7 +127,7 @@ defmodule BlackKnightPuzzle.Games do
 
       {:error, changeset} ->
         if Keyword.has_key?(changeset.errors, :puzzle_date) do
-          get_daily_puzzle(date)
+          get_daily_puzzle(attrs.puzzle_date)
         else
           raise Ecto.InvalidChangesetError, action: :insert, changeset: changeset
         end

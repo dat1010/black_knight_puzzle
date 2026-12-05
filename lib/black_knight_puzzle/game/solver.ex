@@ -9,6 +9,7 @@ defmodule BlackKnightPuzzle.Game.Solver do
   """
 
   alias BlackKnightPuzzle.Game.BlackKnight
+  alias BlackKnightPuzzle.Game.Board
 
   @default_max_depth 40
   @default_max_states 500_000
@@ -39,8 +40,8 @@ defmodule BlackKnightPuzzle.Game.Solver do
   Returns `{:ok, moves}` with a shortest solution, or `:unsolvable` if none is
   found within the limits.
   """
-  def solve(game_state, goal_position, opts \\ []) do
-    board = to_board(game_state)
+  def solve(%Board{} = game_state, goal_position, opts \\ []) do
+    board = game_state.cells
     goal = square_index(goal_position)
 
     limits = %{
@@ -56,9 +57,8 @@ defmodule BlackKnightPuzzle.Game.Solver do
     end
   end
 
-  def legal_moves(game_state) do
-    game_state
-    |> to_board()
+  def legal_moves(%Board{} = game_state) do
+    game_state.cells
     |> board_moves()
     |> Enum.map(fn {move, _next_board} -> move end)
   end
@@ -162,13 +162,6 @@ defmodule BlackKnightPuzzle.Game.Solver do
   defp sign(0), do: 0
   defp sign(n) when n > 0, do: 1
   defp sign(_n), do: -1
-
-  defp to_board(game_state) do
-    game_state = BlackKnight.normalize_game_state(game_state)
-
-    for(row <- @rows, col <- @columns, do: game_state[row][col])
-    |> List.to_tuple()
-  end
 
   defp square_index(position) do
     position = String.downcase(position)

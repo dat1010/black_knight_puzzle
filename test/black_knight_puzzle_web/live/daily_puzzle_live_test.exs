@@ -4,6 +4,10 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
   import Phoenix.LiveViewTest
   import BlackKnightPuzzle.GamesFixtures
 
+  alias BlackKnightPuzzle.Game.Board
+  alias BlackKnightPuzzle.Games.DailyPuzzle
+  alias BlackKnightPuzzle.Repo
+
   setup do
     %{daily_puzzle: daily_puzzle_fixture(Date.utc_today())}
   end
@@ -68,6 +72,32 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
     {:ok, _view, html} = live(conn, ~p"/daily")
 
     assert html =~ "Move:"
+  end
+
+  test "the shared pipeline honors a daily goal other than c3", %{
+    conn: conn,
+    daily_puzzle: puzzle
+  } do
+    board =
+      Board.new()
+      |> Board.put({1, 1}, "K")
+      |> Board.put({2, 4}, "P")
+      |> Board.put({1, 2}, 0)
+      |> Board.put({3, 6}, "B")
+
+    puzzle
+    |> DailyPuzzle.changeset(%{
+      start_state: board,
+      goal_position: "g1",
+      solution_moves: ["Pe2g1"],
+      solution_length: 1
+    })
+    |> Repo.update!()
+
+    {:ok, view, _html} = live(conn, ~p"/daily")
+    assert render_hook(view, "move_piece", move_piece_params("Pe2g1")) =~ "Daily puzzle solved!"
+    assert has_element?(view, "td[data-row='1'][data-col='G'][data-val='P']")
+    assert render_hook(view, "move_piece", move_piece_params("Pg1e2")) =~ "Count: 1"
   end
 
   defp move_piece_params(<<piece, from_col, from_row, to_col, to_row>>) do

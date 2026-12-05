@@ -1,6 +1,6 @@
 # Black Knight Puzzle — Review & Roadmap
 
-_Last updated: 2026-10-18. Status: Phase 0 merged and deployed (branch protection on `main` still to enable). Phase 1 in progress: daily puzzles are pre-generated and the solver is ~40× faster._
+_Last updated: 2026-12-05. Phase 0 is deployed and branch protection still needs verification. The Phase 1 board refactor is ready for review. Asset and style cleanup is next._
 
 ## Product direction
 
@@ -8,7 +8,9 @@ Lead with the **daily puzzle** (Wordle-style): one puzzle per day, a par score f
 BFS-optimal solution, shareable results, streaks and a leaderboard. The classic puzzle and saved
 games are secondary.
 
-## Review findings
+## Original review findings (historical)
+
+These findings describe the original review, before the completed work below.
 
 ### Critical
 
@@ -75,13 +77,14 @@ board, users can only open their own games, and the suite is green and fast.
 - **Done when:** `mix test` passes in about 15s or less.
 
 ### PR 3: Server-checked moves
-- [x] Add `BlackKnight.parse_move/1` → `{:ok, {from, to}} | :error`, using an allowlist
+- [x] Add `BlackKnight.parse_move/1` → `{:ok, piece, from, to} | :error`, using an allowlist
       (columns c–h, rows 1–3) and no `String.to_atom`.
 - [x] `process_move` reads the piece from the server's board at the from-square; reject empty,
       blocked (`x`) or off-board from-squares.
-- [x] `normalize_game_state` maps column names through a fixed list.
-- [x] Add a fallback `handle_event` clause in all 3 LiveViews: malformed parameters show an
-      error message instead of crashing.
+- [x] Map column names through a fixed list. Phase 1 moves this conversion into `BoardType`
+      at the database boundary.
+- [x] Reject malformed event parameters in all 3 LiveViews without crashing. Phase 1 centralizes
+      this handling in `BoardLive`.
 - [x] **Tests:**
   - [x] a rook sent as `P`/`K` is rejected
   - [x] `Kh3f2` can't move the blocked square
@@ -107,17 +110,16 @@ board, users can only open their own games, and the suite is green and fast.
 
 ### PR 5: CI gate and branch protection
 - [x] One workflow with two jobs:
-  - [x] `test` on PRs and pushes to `main`: Postgres service, `setup-beam` (Elixir 1.15.4 /
-        OTP 25), cached `deps` and `_build`; runs `deps.get`, `compile --warnings-as-errors`,
+  - [x] `test` on PRs and pushes to `main`: Postgres service, `setup-beam` (Elixir 1.15.7 /
+        OTP 25.3.2.6), cached `deps` and `_build`; runs `deps.get`, `compile --warnings-as-errors`,
         `format --check-formatted` and `test`.
   - [x] `deploy` with `needs: test`, only on pushes to `main`.
-- [x] Branch protection on `main`: require the `test` check and PRs (confirm before applying).
+- [ ] Verify branch protection on `main`: require the `Test` check and PRs. The previous
+      handoff records an unsuccessful attempt; the current GitHub setting has not been checked.
 - **Done when:** a failing PR can't merge, and a broken `main` can't deploy.
 
-- [ ] Enable branch protection on `main`: the user runs it (Claude's attempt was blocked by
-      the permission system).
-- [ ] Merge PRs 1–5 in order. **Merge PR 1 before opening the others:** until it lands, every
-      opened PR deploys to production.
+- [x] Merge Phase 0 changes. Local history includes the deployment gate, green tests,
+      server-checked moves, ownership fixes, and CI gate.
 
 ### Decisions made
 1. **`dev` branch deploys:** dropped. A staging Fly app can come later.
@@ -138,16 +140,28 @@ board, users can only open their own games, and the suite is green and fast.
 - CI now pins Elixir 1.15.7 / OTP 25.3.2.6 to match the Dockerfile; keep them in sync.
 
 ## Phase 1: Solid core (about 1 week)
-- [ ] **Top priority:** generate daily puzzles ahead of time with a scheduled job (Oban cron or
-      a GenServer), so no request waits on BFS (see the timing notes under Phase 0). Stopgap if
-      needed sooner: generate tomorrow's puzzle in a background task when the app starts.
-- [ ] One `Board` module with a clean data model (positions as `{row, col}` tuples) and
-      serialization only at the database boundary.
-- [ ] One shared board LiveComponent and a single move pipeline for all three modes.
-- [ ] Faster solver: normalize once and use compact state keys.
-- [ ] Property tests: random legal-move sequences never corrupt the board, and every generated
-      puzzle is solvable.
+- [x] Generate daily puzzles ahead of time with `DailyPuzzleScheduler` at startup and hourly
+      for today and the next two UTC dates (merged in PR #47). If today's puzzle is missing,
+      `Games.get_daily_puzzle_for_play/1` inserts a precomputed fallback without running BFS.
+- [x] One `Board` module with `{row, col}` positions and compact tuple storage. `BoardType`
+      loads/dumps the existing nested JSON at the Ecto boundary; no database migration is needed.
+- [x] One shared board function component (`BoardComponents.chess_board/1`) and a single move
+      pipeline (`BoardLive.move/2`) for classic, daily, and saved games. The parent LiveViews
+      retain score/game persistence; the renderer needs no independent LiveComponent state.
+- [x] Faster solver with compact state keys (merged in PR #47, approximately 40× faster).
+      The shared board now supplies its tuple directly, eliminating conversion during lookup.
+- [x] Randomized invariant tests: 100 seeded sequences of 100 legal moves preserve all pieces,
+      empty cells, and blocked squares. Solutions from 20 generated dates replay legally and
+      reach their goal; solver/rules parity remains checked on 200 random boards.
 - [ ] Choose Tailwind or Bulma; stop committing `priv/static/assets`; remove dead code.
+
+### Current handoff
+
+- Integration tests cover board ordering and image URLs, malformed/forged moves, complete wins,
+  post-win move rejection in all three modes, saved-game reloads, and custom daily goals.
+- The latest `mix test` run passed with 209 tests and 0 failures in 1.1 seconds.
+- Next: finish the Phase 1 asset/style cleanup, then add the Phase 2 par score and saved daily
+  progress. Branch-protection verification remains a separate outstanding Phase 0 item.
 
 ## Phase 2: Make it a product (about 1–2 weeks)
 - [ ] **Par score:** "solved in 14, optimal is 11" (from `solution_length`).

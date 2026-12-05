@@ -5,7 +5,46 @@ defmodule BlackKnightPuzzle.GamesTest do
   import BlackKnightPuzzle.GamesFixtures
 
   alias BlackKnightPuzzle.Game.BlackKnight
+  alias BlackKnightPuzzle.Game.Board
+  alias BlackKnightPuzzle.Game.DailyPuzzleGenerator
   alias BlackKnightPuzzle.Games
+  alias BlackKnightPuzzle.Repo
+
+  test "boards keep the existing database format and load as Board structs" do
+    user = user_fixture()
+    {:ok, user_game} = Games.start_user_game(user)
+    puzzle = daily_puzzle_fixture()
+    classic_game = Games.get_classic_game!()
+
+    assert classic_game.start_state == Board.new()
+    assert Games.get_daily_puzzle(puzzle.puzzle_date).start_state == Board.new()
+
+    assert Games.get_user_game!(user, user_game.id).current_state == Board.new()
+
+    assert %{rows: [[stored_board]]} =
+             Repo.query!("SELECT current_state FROM user_games WHERE id = $1", [user_game.id])
+
+    assert stored_board == Board.to_map(Board.new())
+    assert stored_board["1"]["H"] == "P"
+    assert stored_board["3"]["C"] == 0
+  end
+
+  test "a missing puzzle uses the precomputed fallback for play" do
+    date = ~D[2026-10-25]
+    puzzle = Games.get_daily_puzzle_for_play(date)
+
+    assert puzzle.start_state == Board.new()
+    assert puzzle.solution_moves == DailyPuzzleGenerator.default_solution()
+    assert puzzle.solution_length == length(puzzle.solution_moves)
+    assert puzzle.goal_position == "c3"
+    assert Games.get_daily_puzzle_for_play(date).id == puzzle.id
+  end
+
+  test "play keeps an existing generated puzzle" do
+    puzzle = daily_puzzle_fixture(~D[2026-10-25], %{seed: "already-generated"})
+
+    assert Games.get_daily_puzzle_for_play(puzzle.puzzle_date) == puzzle
+  end
 
   test "get_or_create_daily_puzzle/1 returns the same puzzle for a date" do
     date = ~D[2026-06-27]

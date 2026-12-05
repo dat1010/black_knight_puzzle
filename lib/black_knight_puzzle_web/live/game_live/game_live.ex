@@ -1,17 +1,20 @@
 defmodule BlackKnightPuzzleWeb.GameLive do
   use BlackKnightPuzzleWeb, :live_view
 
+  import BlackKnightPuzzleWeb.BoardComponents
+
   alias BlackKnightPuzzle.Game.BlackKnight
   alias BlackKnightPuzzle.Accounts
   alias BlackKnightPuzzle.Games
+  alias BlackKnightPuzzleWeb.BoardLive
 
   @impl true
   def mount(_params, session, socket) do
     {:ok,
      assign(socket,
-       game_map: initial_game_state(),
-       selected_start: nil,
-       selected_end: nil,
+       game_map: BlackKnight.set_board(),
+       goal_position: "c3",
+       won: false,
        move: nil,
        error: nil,
        move_count: 0,
@@ -19,30 +22,20 @@ defmodule BlackKnightPuzzleWeb.GameLive do
      )}
   end
 
-  defp initial_game_state do
-    BlackKnight.set_board()
-  end
-
   @impl true
-  def handle_event(
-        "move_piece",
-        %{
-          "from_row" => start_row,
-          "from_col" => start_col,
-          "val" => start_val,
-          "to_row" => row,
-          "to_col" => col
-        },
-        socket
-      ) do
-    case BlackKnight.build_move(start_row, start_col, start_val, row, col) do
-      :error -> {:noreply, reject_move(socket)}
-      move -> process_completed_move(socket, move)
-    end
-  end
+  def handle_event("move_piece", params, socket) do
+    case BoardLive.move(socket, params) do
+      {:ok, socket} ->
+        socket =
+          if socket.assigns.won,
+            do: put_flash(socket, :info, "Congratulations! You've won the game!"),
+            else: socket
 
-  def handle_event("move_piece", _params, socket) do
-    {:noreply, reject_move(socket)}
+        {:noreply, socket}
+
+      result ->
+        result
+    end
   end
 
   def handle_event("new_game", _, %{assigns: %{current_user: nil}} = socket) do
@@ -55,88 +48,11 @@ defmodule BlackKnightPuzzleWeb.GameLive do
     {:noreply, push_navigate(socket, to: ~p"/games/#{user_game.id}")}
   end
 
-  defp process_completed_move(socket, move) do
-    case BlackKnight.process_move(socket.assigns.game_map, move) do
-      {:ok, "Game finished", new_game_map} ->
-        socket =
-          socket
-          |> assign(
-            selected_start: nil,
-            selected_end: nil,
-            move: move,
-            move_count: socket.assigns.move_count + 1,
-            game_map: new_game_map,
-            error: ""
-          )
-          |> put_flash(:info, "Congratulations! You've won the game!")
-
-        {:noreply, socket}
-
-      {:ok, _, new_game_map} ->
-        {:noreply,
-         assign(socket,
-           selected_start: nil,
-           selected_end: nil,
-           move: move,
-           move_count: socket.assigns.move_count + 1,
-           game_map: new_game_map,
-           error: ""
-         )}
-
-      {:error, reason, game_map} ->
-        socket =
-          socket
-          |> assign(
-            selected_start: nil,
-            selected_end: nil,
-            move: nil,
-            move_count: socket.assigns.move_count,
-            game_map: game_map,
-            error: reason
-          )
-          |> LiveToast.put_toast(:error, "Illegal move.")
-
-        {:noreply, socket}
-    end
-  end
-
-  defp reject_move(socket) do
-    socket
-    |> assign(selected_start: nil, selected_end: nil, move: nil, error: "Illegal move")
-    |> LiveToast.put_toast(:error, "Illegal move.")
-  end
-
-  defp chess_color(row_index, col_atom, value) do
-    col_index = BlackKnight.value_map()[col_atom]
-
-    cond do
-      value == "x" ->
-        "grey"
-
-      rem(row_index + col_index, 2) == 0 ->
-        "white"
-
-      rem(row_index + col_index, 2) != 0 ->
-        "black"
-
-      true ->
-        "grey"
-    end
-  end
-
   defp get_current_user(session) do
     if session["user_token"] == nil do
       nil
     else
       Accounts.get_user_by_session_token(session["user_token"])
-    end
-  end
-
-  defp image_tag(value) do
-    if value != "x" do
-      src = "images/#{value}.png"
-      html_content = "<img src=\"#{src}\" alt=\"#{value}\">"
-      Phoenix.HTML.raw(html_content)
     end
   end
 end
