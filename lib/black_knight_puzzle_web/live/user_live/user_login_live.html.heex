@@ -1,54 +1,26 @@
-<div class="container">
-  <div class="columns is-centered">
-    <div class="column is-half">
-      <div class="box">
-        <h3 class="title is-3 has-text-centered">Log in to account</h3>
-        <p class="subtitle has-text-centered">
-          Don't have an account?
-          <.link navigate={~p"/users/register"} class="has-text-weight-semibold has-text-link">
-            Sign up / Register
-          </.link>
-          for an account now.
-        </p>
+<div class="box account">
+  <.header class="has-text-centered">
+    Log in
+    <:subtitle>
+      Don't have an account? <.link navigate={~p"/users/register"}>Sign up</.link>
+    </:subtitle>
+  </.header>
 
-        <.simple_form for={@form} id="login_form" action={~p"/users/log_in"} phx-update="ignore">
-          <div class="field">
-            <label class="label" for="email">Email</label>
-            <div class="control">
-              <input class="input" type="email" id="email" name="email" required />
-            </div>
-          </div>
-          <div class="field">
-            <label class="label" for="password">Password</label>
-            <div class="control">
-              <input class="input" type="password" id="password" name="password" required />
-            </div>
-          </div>
-
-          <:actions>
-            <div class="field">
-              <label class="checkbox">
-                <input type="checkbox" name="remember_me" /> Keep me logged in
-              </label>
-            </div>
-
-            <div class="field">
-              <a href="/users/reset_password" class="is-size-7 has-text-weight-semibold">
-                Forgot your password?
-              </a>
-            </div>
-          </:actions>
-          <:actions>
-            <div class="field">
-              <div class="control">
-                <button type="submit" class="button is-link is-fullwidth">
-                  Log in →
-                </button>
-              </div>
-            </div>
-          </:actions>
-        </.simple_form>
-      </div>
+  <.simple_form for={@form} id="login_form" action={~p"/users/log_in"} phx-update="ignore">
+    <.input field={@form[:email]} type="email" label="Email" autocomplete="username" required />
+    <.input
+      field={@form[:password]}
+      type="password"
+      label="Password"
+      autocomplete="current-password"
+      required
+    />
+    <div class="login-options">
+      <.input field={@form[:remember_me]} type="checkbox" label="Keep me logged in" />
+      <.link href={~p"/users/reset_password"}>Forgot your password?</.link>
     </div>
-  </div>
+    <:actions>
+      <.button type="submit" class="is-fullwidth">Log in</.button>
+    </:actions>
+  </.simple_form>
 </div>

@@ -1,110 +1,255 @@
 @import "bulma/css/bulma.css";
 
-/* Let Bulma's semantic notification colors follow the active theme. */
 body {
   background-color: var(--bulma-scheme-main);
   color: var(--bulma-text);
 }
 
-.notification.is-hidden {
+.app-main {
+  max-width: 40.5rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 3.5rem) min(4vw, 1rem);
+}
+
+.navbar-email {
+  max-width: 20rem;
+  overflow-wrap: anywhere;
+}
+
+/* Only temporary messages should float over the page. */
+#toast-group {
+  position: fixed;
+  z-index: 50;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(24rem, 100% - 2rem);
+  margin: 0;
+  padding: 0 !important; /* LiveToast adds Bulma's p-4 helper. */
+  pointer-events: none;
+  display: grid;
+  align-items: end;
+}
+
+#toast-group:has(#flash-info, #flash-error) {
+  position: static;
+  width: auto;
+}
+
+#toast-group :is(#flash-info, #flash-error) {
+  margin-bottom: 1rem;
+}
+
+#toast-group :is(#flash-info, #flash-error) [data-part="title"] {
   display: none;
 }
 
-/* Ensure toast notifications are positioned absolutely and have a more rectangular shape */
-.toast-notification {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 9999; /* Ensure it's above other elements */
-  width: auto;
-  max-width: 400px; /* Increase the max-width for a more rectangular shape */
-  padding: 1rem 2rem; /* Adjust padding for a more rectangular shape */
-  border-radius: 4px; /* Slightly rounded corners for a rectangular shape */
+#toast-group-stream {
+  display: contents;
 }
 
-/* This file is for your main application CSS */
+.toast-notification:not([hidden]) {
+  display: flex;
+}
 
-/* In dark mode Bulma makes <strong> near-white, but light notifications keep
-   a light background, so bold text (e.g. the daily goal square) vanished. */
-.notification.is-light strong {
+#toast-group .toast-notification {
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  pointer-events: auto;
+}
+
+.toast-notification [data-part="title"] {
+  font-weight: 600;
+}
+
+.toast-notification button {
+  flex: none;
   color: inherit;
+  padding: 0.5rem;
 }
 
-/* Prevent native image drag/download behavior during DnD on the board */
-#chess-board, #chess-board table {
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: none;
+.toast-notification svg {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
-#chess-board img {
-  -webkit-user-drag: none;
-  user-drag: none;
-  pointer-events: none;
+.puzzle-stats,
+.puzzle-stats [role="status"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.puzzle-stats {
+  margin-bottom: 1rem;
+  font-size: clamp(1rem, 3vw, 1.375rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.puzzle-stats [role="status"] {
+  flex: 1;
+}
+
+@media (max-width: 420px) {
+  .puzzle-stats,
+  .puzzle-stats [role="status"] {
+    gap: 0.5rem;
+  }
+
+  .puzzle-stats .button {
+    font-size: 0.875rem;
+    padding-inline: 0.625rem;
+  }
+}
+
+.puzzle-note {
+  margin-top: 1rem;
+  padding: 1rem;
+}
+
+.puzzle-note p + p {
+  margin-top: 0.375rem;
 }
 
 #chess-board {
-  /* One square's size: fills a phone screen, caps at 96px on desktop. */
-  --square: clamp(44px, 12vw, 96px);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
+#chess-board table {
+  table-layout: fixed;
+}
+
+#chess-board th,
 #chess-board td {
   position: relative;
-  width: var(--square);
-  height: var(--square);
-  padding: 0;
   text-align: center;
   vertical-align: middle;
+  padding: 0;
 }
 
-#chess-board td img {
+#chess-board th {
+  height: clamp(1.75rem, 6vw, 2.5rem);
+  font-size: clamp(0.875rem, 3vw, 1.125rem);
+}
+
+#chess-board th:first-child {
+  width: clamp(1.75rem, 6vw, 2.5rem);
+}
+
+#chess-board button {
   display: block;
-  height: 90%;
-  width: auto;
-  margin: 0 auto;
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
 }
 
-#chess-board td[data-val="P"],
-#chess-board td[data-val="K"],
-#chess-board td[data-val="B"],
-#chess-board td[data-val="R"] {
+#chess-board button:disabled {
+  cursor: default;
+}
+
+#chess-board img {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  pointer-events: none;
+}
+
+#chess-board .has-background-black[data-val="P"] img {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 2px white);
+}
+
+#chess-board td:not([data-val="0"]) button:enabled {
   cursor: grab;
+  touch-action: none;
 }
 
-#chess-board td[data-val="P"]:active,
-#chess-board td[data-val="K"]:active,
-#chess-board td[data-val="B"]:active,
-#chess-board td[data-val="R"]:active {
+#chess-board td:not([data-val="0"]) button:enabled:active {
   cursor: grabbing;
 }
 
-#chess-board td.selected {
-  box-shadow: inset 0 0 0 4px #ffdd57;
+#chess-board .goal button {
+  box-shadow: inset 0 0 0 3px #00b89c;
 }
 
-#chess-board td.legal-move::after {
+#chess-board button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 4px #ffbf24;
+}
+
+#chess-board .legal-move button::after {
   content: "";
-  width: 18px;
-  height: 18px;
+  display: block;
+  width: 26%;
+  aspect-ratio: 1;
+  margin: auto;
   border-radius: 50%;
-  background: rgba(50, 115, 220, 0.65);
-  box-shadow: 0 0 0 5px rgba(50, 115, 220, 0.16);
-  left: 50%;
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  background: #3273dc;
+  box-shadow: 0 0 0 4px rgba(50, 115, 220, 0.25);
 }
 
-#chess-board td.drop-hover {
-  outline: 4px solid #3273dc;
-  outline-offset: -4px;
+#chess-board .drop-hover,
+#chess-board .drop-invalid {
+  outline: 3px solid #3273dc;
+  outline-offset: -3px;
 }
 
-#chess-board td.drop-invalid {
-  outline: 4px solid #ff3860;
-  outline-offset: -4px;
+#chess-board button:focus-visible {
+  outline: 3px dashed #3273dc;
+  outline-offset: -6px;
 }
 
-#chess-board td.legal-move {
-  box-shadow: inset 0 0 0 4px rgba(50, 115, 220, 0.35);
+#chess-board .drop-invalid {
+  outline-color: #ff3860;
+}
+
+.account {
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+.account .button {
+  white-space: normal;
+  height: auto;
+}
+
+.login-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.login-options .field {
+  margin: 0;
+}
+
+.phx-no-feedback .help.is-danger {
+  display: none;
+}
+
+.phx-no-feedback .input.is-danger {
+  border-color: var(--bulma-border);
+}
+
+.games tbody a {
+  display: inline-block;
+  min-width: 2rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .games.table {
+    --bulma-table-cell-padding: 0.625rem 0.375rem;
+  }
+
+  .games time span {
+    display: block;
+  }
 }

@@ -9,6 +9,7 @@ defmodule BlackKnightPuzzleWeb.UserGameLive.Show do
   @impl true
   def mount(%{"id" => user_game_id}, _session, socket) do
     user_game = Games.get_user_game!(socket.assigns.current_user, user_game_id)
+    last_move = Enum.max_by(user_game.user_game_moves, & &1.id, fn -> nil end)
 
     {:ok,
      assign(socket,
@@ -16,7 +17,7 @@ defmodule BlackKnightPuzzleWeb.UserGameLive.Show do
        game_map: user_game.current_state,
        goal_position: "c3",
        won: user_game.won,
-       move: nil,
+       move: last_move && last_move.move,
        move_count: length(user_game.user_game_moves),
        error: nil
      )}
@@ -34,14 +35,7 @@ defmodule BlackKnightPuzzleWeb.UserGameLive.Show do
             socket.assigns.won
           )
 
-        socket = assign(socket, user_game: user_game)
-
-        socket =
-          if socket.assigns.won,
-            do: put_flash(socket, :info, "Congratulations! You've won the game!"),
-            else: socket
-
-        {:noreply, socket}
+        {:noreply, assign(socket, user_game: user_game)}
 
       result ->
         result

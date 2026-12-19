@@ -26,11 +26,6 @@ defmodule BlackKnightPuzzleWeb.GameLive do
   def handle_event("move_piece", params, socket) do
     case BoardLive.move(socket, params) do
       {:ok, socket} ->
-        socket =
-          if socket.assigns.won,
-            do: put_flash(socket, :info, "Congratulations! You've won the game!"),
-            else: socket
-
         {:noreply, socket}
 
       result ->
