@@ -1,88 +1,34 @@
-<div class="container">
-  <div class="columns is-centered">
-    <div class="column is-half">
-      <div class="box">
-        <h3 class="title is-3 has-text-centered">
-          Register for an account
-        </h3>
-        <p class="subtitle has-text-centered">
-          Already registered?
-          <.link navigate={~p"/users/log_in"} class="has-text-weight-semibold has-text-link">
-            Log in
-          </.link>
-          to your account now.
-        </p>
-        <.simple_form
-          for={@form}
-          id="registration_form"
-          phx-submit="save"
-          phx-change="validate"
-          phx-trigger-action={@trigger_submit}
-          action={~p"/users/log_in?_action=registered"}
-          method="post"
-        >
-          <.error :if={@check_errors}>
-            Oops, something went wrong! Please check the errors below.
-          </.error>
+<div class="box account">
+  <.header class="has-text-centered">
+    Register for an account
+    <:subtitle>
+      Already registered? <.link navigate={~p"/users/log_in"}>Log in</.link>
+    </:subtitle>
+  </.header>
 
-          <div class="field">
-            <label class="label" for={@form[:email].id}>Email</label>
-            <div class="control">
-              <input
-                class={[
-                  "input",
-                  @form[:email].errors != [] && "is-danger"
-                ]}
-                type="email"
-                id={@form[:email].id}
-                name={@form[:email].name}
-                value={Phoenix.HTML.Form.normalize_value("email", @form[:email].value)}
-                required
-              />
-            </div>
-            <p
-              :for={error <- @form[:email].errors}
-              class="help is-danger phx-no-feedback:hidden"
-              phx-feedback-for={@form[:email].name}
-            >
-              <%= translate_error(error) %>
-            </p>
-          </div>
-          <div class="field">
-            <label class="label" for={@form[:password].id}>Password</label>
-            <div class="control">
-              <input
-                class={[
-                  "input",
-                  @form[:password].errors != [] && "is-danger"
-                ]}
-                type="password"
-                id={@form[:password].id}
-                name={@form[:password].name}
-                value={Phoenix.HTML.Form.normalize_value("password", @form[:password].value)}
-                required
-              />
-            </div>
-            <p
-              :for={error <- @form[:password].errors}
-              class="help is-danger phx-no-feedback:hidden"
-              phx-feedback-for={@form[:password].name}
-            >
-              <%= translate_error(error) %>
-            </p>
-          </div>
-
-          <:actions>
-            <div class="field">
-              <div class="control">
-                <button type="submit" class="button is-link is-fullwidth">
-                  Create an account →
-                </button>
-              </div>
-            </div>
-          </:actions>
-        </.simple_form>
-      </div>
-    </div>
-  </div>
+  <.simple_form
+    for={@form}
+    id="registration_form"
+    phx-submit="save"
+    phx-change="validate"
+    phx-trigger-action={@trigger_submit}
+    action={~p"/users/log_in?_action=registered"}
+    method="post"
+  >
+    <.error :if={@check_errors}>Please check the fields below.</.error>
+    <.input field={@form[:email]} type="email" label="Email" autocomplete="username" required />
+    <.input
+      field={@form[:password]}
+      type="password"
+      label="Password"
+      autocomplete="new-password"
+      placeholder="At least 12 characters"
+      required
+    />
+    <:actions>
+      <.button type="submit" class="is-fullwidth" phx-disable-with="Creating account...">
+        Create an account
+      </.button>
+    </:actions>
+  </.simple_form>
 </div>

@@ -1,48 +1,27 @@
-<div class="is-flex is-justify-content-center is-align-items-center">
-  <p :if={is_nil(@daily_puzzle)} class="notification is-light" role="status">
-    Today's puzzle is being prepared. The board will appear when it's ready.
-  </p>
+<p :if={is_nil(@daily_puzzle)} class="notification" role="status">
+  Today's puzzle is being prepared. The board will appear when it's ready.
+</p>
 
-  <div :if={@daily_puzzle}>
-    <div class="container">
-      <div class="columns">
-        <div class="column">
-          <p class="is-size-4">Move: <%= @move || "" %></p>
-        </div>
-        <div class="column">
-          <p class="is-size-4">Count: <%= @move_count || "" %></p>
-        </div>
-      </div>
-
-      <.chess_board board={@game_map} />
-    </div>
-
-    <div class="container">
-      <div class="notification is-light">
-        <p class="subtitle is-5">
-          Goal: <strong><%= String.upcase(@goal_position) %></strong>. Move the black knight onto today's goal square.
-        </p>
-        <p class="subtitle is-5">
-          Click on a piece to select it, then click on the destination square to move it.
-        </p>
-
-        <%= if @won do %>
-          <p class="subtitle is-5">
-            Solved in <strong><%= @move_count %></strong>.
-            <%= if @current_user do %>
-              Your score has been saved for today.
-            <% else %>
-              Sign in to save future daily scores.
-            <% end %>
-          </p>
-        <% end %>
-
-        <%= if @saved_score do %>
-          <p class="subtitle is-5">
-            Saved score: <strong><%= @saved_score.move_count %></strong>
-          </p>
-        <% end %>
-      </div>
-    </div>
-  </div>
-</div>
+<.chess_board
+  :if={@daily_puzzle}
+  board={@game_map}
+  goal={@goal_position}
+  move={@move}
+  move_count={@move_count}
+  won={@won}
+  daily
+>
+  <:score>
+    <p :if={@won && !@current_user}>
+      <.link href={~p"/users/log_in"}>Log in</.link> to save future daily scores.
+    </p>
+    <p :if={@won && @current_user && !@score_saved?}>Your score couldn't be saved.</p>
+    <p :if={@saved_score}>
+      <%= if @score_saved? && @move_count == @saved_score.move_count do %>
+        Score saved for today.
+      <% else %>
+        Today's saved score: <strong><%= @saved_score.move_count %></strong>
+      <% end %>
+    </p>
+  </:score>
+</.chess_board>

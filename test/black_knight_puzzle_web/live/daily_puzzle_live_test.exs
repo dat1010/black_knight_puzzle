@@ -123,7 +123,10 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLiveTest do
     |> Repo.update!()
 
     {:ok, view, _html} = live(conn, ~p"/daily")
+    assert has_element?(view, ".goal button[aria-label='Empty on G1, goal']")
     assert render_hook(view, "move_piece", move_piece_params("Pe2g1")) =~ "Daily puzzle solved!"
+    assert has_element?(view, ".puzzle-note", "You finished in 1 move.")
+    assert has_element?(view, ".puzzle-note a[href='/users/log_in']")
     assert has_element?(view, "td[data-row='1'][data-col='G'][data-val='P']")
     assert render_hook(view, "move_piece", move_piece_params("Pg1e2")) =~ "Count: 1"
   end

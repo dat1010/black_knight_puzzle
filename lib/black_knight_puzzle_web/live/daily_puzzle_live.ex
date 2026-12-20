@@ -37,12 +37,10 @@ defmodule BlackKnightPuzzleWeb.DailyPuzzleLive do
         {_result, saved_score} = save_score(socket, socket.assigns.move_count)
 
         {:noreply,
-         socket
-         |> assign(
+         assign(socket,
            saved_score: saved_score || socket.assigns.saved_score,
            score_saved?: not is_nil(saved_score)
-         )
-         |> put_flash(:info, "Daily puzzle solved!")}
+         )}
 
       {:ok, socket} ->
         {:noreply, socket}

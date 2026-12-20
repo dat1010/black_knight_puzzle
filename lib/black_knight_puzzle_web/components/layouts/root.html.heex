@@ -83,20 +83,16 @@
           <div class="navbar-end">
             <div class="navbar-item">
               <div class="buttons">
-                <span class="navbar-item has-text-weight-semibold">
+                <span class="navbar-email has-text-weight-semibold">
                   <%= @current_user.email %>
                 </span>
                 <a class="button is-light" href={~p"/users/settings"}>
                   Settings
                 </a>
 
-                <ul>
-                  <li>
-                    <.link href={~p"/users/log_out"} method="delete" class="button is-light">
-                      Log out
-                    </.link>
-                  </li>
-                </ul>
+                <.link href={~p"/users/log_out"} method="delete" class="button is-light">
+                  Log out
+                </.link>
               </div>
             </div>
           </div>

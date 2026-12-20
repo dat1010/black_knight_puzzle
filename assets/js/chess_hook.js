@@ -1,4 +1,10 @@
 const columns = ['H', 'G', 'F', 'E', 'D', 'C']
+const directions = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1]
+}
 
 const columnIndex = (col) => columns.indexOf(col)
 
@@ -75,46 +81,57 @@ const ChessHook = {
     this.dragging = false
     this.pointerStart = null
 
-    this.onPointerDown = (event) => {
-      const cell = event.target.closest('td[data-row][data-col]')
+    this.onClick = (event) => {
+      // A completed drag can also fire a click on the captured button.
+      if (this.dragging && event.detail > 0) return
+      const cell = event.target.closest('button:enabled')?.closest('td')
       if (!cell) return
 
-      if (this.selectedCell && cell !== this.selectedCell) {
-        this.tryMoveTo(cell)
-        return
-      }
+      if (cell === this.selectedCell) this.clearSelection()
+      else if (isPieceCell(cell)) this.selectCell(cell)
+      else this.tryMoveTo(cell)
+    }
 
-      if (!isPieceCell(cell)) {
-        this.clearSelection()
-        return
-      }
+    this.onKeyDown = (event) => {
+      if (event.key === 'Escape') this.clearSelection()
+      const direction = directions[event.key]
+      if (!direction) return
 
       event.preventDefault()
-      this.selectCell(cell)
-      this.dragging = true
-      this.pointerStart = { x: event.clientX, y: event.clientY }
-      this.el.setPointerCapture?.(event.pointerId)
+      const [deltaRow, deltaCol] = direction
+      const { row, col } = positionFor(event.target.closest('td'))
+      const nextCol = columns[columnIndex(col) + deltaCol]
+      this.el.querySelector(`td[data-row="${row + deltaRow}"][data-col="${nextCol}"] button`)?.focus()
+    }
+
+    this.onPointerDown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return
+      this.dragging = false
+      const button = event.target.closest('button:enabled')
+      const cell = button?.closest('td')
+      if (!isPieceCell(cell)) return
+
+      this.pointerStart = { x: event.clientX, y: event.clientY, cell }
+      button.setPointerCapture(event.pointerId)
     }
 
     this.onPointerMove = (event) => {
-      if (!this.dragging || !this.selectedCell) return
+      if (!event.isPrimary || !this.pointerStart) return
+      if (!this.dragging) {
+        if (!this.pointerMoved(event)) return
+        this.dragging = true
+        this.selectCell(this.pointerStart.cell)
+      }
 
       const cell = this.cellFromPoint(event.clientX, event.clientY)
       this.setHoveredCell(cell)
     }
 
     this.onPointerUp = (event) => {
-      if (!this.dragging) return
-
-      this.dragging = false
-      this.el.releasePointerCapture?.(event.pointerId)
-
-      const endCell = this.cellFromPoint(event.clientX, event.clientY)
-      const movedEnough = this.pointerMoved(event)
+      if (!event.isPrimary || !this.pointerStart) return
       this.pointerStart = null
-
-      if (movedEnough && endCell) this.tryMoveTo(endCell)
-
+      if (!this.dragging) return
+      this.tryMoveTo(this.cellFromPoint(event.clientX, event.clientY))
       this.setHoveredCell(null)
     }
 
@@ -124,6 +141,8 @@ const ChessHook = {
       this.setHoveredCell(null)
     }
 
+    this.el.addEventListener('click', this.onClick)
+    this.el.addEventListener('keydown', this.onKeyDown)
     this.el.addEventListener('pointerdown', this.onPointerDown)
     this.el.addEventListener('pointermove', this.onPointerMove)
     this.el.addEventListener('pointerup', this.onPointerUp)
@@ -135,6 +154,8 @@ const ChessHook = {
   },
 
   destroyed() {
+    this.el.removeEventListener('click', this.onClick)
+    this.el.removeEventListener('keydown', this.onKeyDown)
     this.el.removeEventListener('pointerdown', this.onPointerDown)
     this.el.removeEventListener('pointermove', this.onPointerMove)
     this.el.removeEventListener('pointerup', this.onPointerUp)
@@ -157,20 +178,18 @@ const ChessHook = {
   selectCell(cell) {
     this.clearSelection()
     this.selectedCell = cell
-    cell.classList.add('selected')
+    cell.querySelector('button').setAttribute('aria-pressed', 'true')
     this.highlightLegalMoves()
   },
 
   clearSelection() {
-    this.selectedCell?.classList.remove('selected')
+    this.selectedCell?.querySelector('button')?.setAttribute('aria-pressed', 'false')
     this.selectedCell = null
     this.clearLegalMoves()
     this.setHoveredCell(null)
   },
 
   highlightLegalMoves() {
-    this.clearLegalMoves()
-
     this.el.querySelectorAll('td[data-row][data-col]').forEach((cell) => {
       if (isLegalDestination(this.el, this.selectedCell, cell)) {
         cell.classList.add('legal-move')
@@ -197,12 +216,7 @@ const ChessHook = {
   },
 
   tryMoveTo(cell) {
-    if (!this.selectedCell) return
-
-    if (!isLegalDestination(this.el, this.selectedCell, cell)) {
-      if (isPieceCell(cell)) this.selectCell(cell)
-      return
-    }
+    if (!isLegalDestination(this.el, this.selectedCell, cell)) return
 
     const from = positionFor(this.selectedCell)
     const to = positionFor(cell)

@@ -16,6 +16,13 @@ defmodule BlackKnightPuzzleWeb.UserGameLiveTest do
 
   setup :register_and_log_in_user
 
+  test "the empty list explains how to start a saved game", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/games")
+    assert has_element?(view, "main p", "No saved games yet")
+    assert has_element?(view, "main a[href='/']")
+    refute has_element?(view, "main table")
+  end
+
   test "the game list shows only the user's games", %{conn: conn, user: user} do
     {:ok, mine} = Games.start_user_game(user)
     {:ok, theirs} = Games.start_user_game(user_fixture())
@@ -41,6 +48,9 @@ defmodule BlackKnightPuzzleWeb.UserGameLiveTest do
     user_game = Games.get_user_game!(user, user_game.id)
     refute user_game.won
     assert [%{move: "Rc2c3"}] = user_game.user_game_moves
+
+    {:ok, reopened, _html} = live(conn, ~p"/games/#{user_game.id}")
+    assert has_element?(reopened, ".puzzle-stats", "C2 → C3")
   end
 
   test "a won game accepts no more moves", %{conn: conn, user: user} do
@@ -48,6 +58,8 @@ defmodule BlackKnightPuzzleWeb.UserGameLiveTest do
     {:ok, _} = Games.record_user_game_move(user_game, "Pe2c3", user_game.current_state, true)
 
     {:ok, view, _html} = live(conn, ~p"/games/#{user_game.id}")
+    assert has_element?(view, ".puzzle-note", "You finished in 1 move.")
+    refute has_element?(view, "#chess-board button:not([disabled])")
     render_hook(view, "move_piece", @rook_c2_to_c3)
 
     assert [_winning_move] = Games.get_user_game!(user, user_game.id).user_game_moves

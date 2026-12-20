@@ -6,10 +6,16 @@ defmodule BlackKnightPuzzleWeb.UserLoginLiveTest do
 
   describe "Log in page" do
     test "renders log in page", %{conn: conn} do
-      {:ok, _lv, html} = live(conn, ~p"/users/log_in")
+      {:ok, lv, html} = live(conn, ~p"/users/log_in")
 
       assert html =~ "Log in"
-      assert html =~ "Register"
+      assert has_element?(lv, "main a[href='/users/register']", "Sign up")
+
+      assert has_element?(
+               lv,
+               "#login_form input[type=checkbox][name='user[remember_me]'][value=true]"
+             )
+
       assert html =~ "Forgot your password?"
     end
 
@@ -54,6 +60,8 @@ defmodule BlackKnightPuzzleWeb.UserLoginLiveTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Invalid email or password"
 
       assert redirected_to(conn) == "/users/log_in"
+      {:ok, lv, _html} = live(recycle(conn), ~p"/users/log_in")
+      assert has_element?(lv, "#login_form input[type=email][value='test@email.com']")
     end
   end
 

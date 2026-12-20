@@ -24,7 +24,7 @@ defmodule BlackKnightPuzzleWeb.BoardLive do
       {:error, reason, _board} ->
         {:noreply,
          socket
-         |> assign(move: nil, error: reason)
+         |> assign(error: reason)
          |> LiveToast.put_toast(:error, "Illegal move.")}
     end
   end
